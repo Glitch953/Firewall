@@ -1,0 +1,108 @@
+# Builds pyfirewall for Windows and Linux (Kali) and publishes a GitHub Release.
+# Trigger: push a tag like v0.1.0  (git tag v0.1.0 && git push origin v0.1.0)
+# You can also run it by hand from the Actions tab.
+
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s tests -v
+
+  build-windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pyinstaller
+      - run: pyinstaller --onefile --clean --noconfirm --name pyfirewall run_pyfirewall.py
+      - name: Smoke test the exe
+        run: .\dist\pyfirewall.exe check -r rules.conf -t traffic.txt
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path pyfirewall-windows-x86_64 | Out-Null
+          Copy-Item dist\pyfirewall.exe, rules.conf, traffic.txt, demo.bat, README.md, LICENSE pyfirewall-windows-x86_64\
+          Compress-Archive -Path pyfirewall-windows-x86_64 -DestinationPath pyfirewall-windows-x86_64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: pyfirewall-windows-x86_64.zip
+
+  build-linux:
+    needs: test
+    # older ubuntu on purpose: the binary then runs on older glibc too (Kali, Debian, ...)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pyinstaller
+      - run: pyinstaller --onefile --clean --noconfirm --name pyfirewall run_pyfirewall.py
+      - name: Smoke test the binary
+        run: ./dist/pyfirewall check -r rules.conf -t traffic.txt
+      - name: Package
+        run: |
+          mkdir pyfirewall-linux-x86_64
+          cp dist/pyfirewall rules.conf traffic.txt demo.sh README.md LICENSE pyfirewall-linux-x86_64/
+          chmod +x pyfirewall-linux-x86_64/pyfirewall pyfirewall-linux-x86_64/demo.sh
+          tar -czf pyfirewall-linux-x86_64.tar.gz pyfirewall-linux-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: pyfirewall-linux-x86_64.tar.gz
+
+  publish:
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Demo bundle (source + demo files)
+        run: |
+          zip -r artifacts/pyfirewall-demo.zip pyfirewall tests rules.conf traffic.txt \
+              demo.sh demo.bat README.md LICENSE pyproject.toml run_pyfirewall.py -x '*/__pycache__/*'
+      - name: Checksums
+        working-directory: artifacts
+        run: sha256sum * > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: pyfirewall ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            Small packet filtering firewall in Python, by Ahmad Alhalawani.
+
+            **Downloads**
+            - `pyfirewall-windows-x86_64.zip` - Windows exe + demo files
+            - `pyfirewall-linux-x86_64.tar.gz` - Linux / Kali binary + demo files
+            - `pyfirewall-demo.zip` - source + demo files (needs Python 3.8+)
+
+            **Try it (demo)**
+            - Windows: unzip and double-click `demo.bat`
+            - Kali / Linux: `tar xzf pyfirewall-linux-x86_64.tar.gz && cd pyfirewall-linux-x86_64 && ./demo.sh`
+            - or by hand: `pyfirewall check -r rules.conf -t traffic.txt`
+          files: |
+            artifacts/pyfirewall-windows-x86_64.zip
+            artifacts/pyfirewall-linux-x86_64.tar.gz
+            artifacts/pyfirewall-demo.zip
+            artifacts/SHA256SUMS.txt

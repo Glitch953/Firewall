@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyfirewall"
+version = "0.1.0"
+description = "A small packet filtering firewall written in Python"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Ahmad Alhalawani" }]
+requires-python = ">=3.8"
+keywords = ["firewall", "networking", "security", "packet-filter"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: System :: Networking :: Firewalls",
+]
+
+[project.scripts]
+pyfirewall = "pyfirewall.cli:main"
+
+[tool.setuptools]
+packages = ["pyfirewall"]

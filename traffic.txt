@@ -1,0 +1,12 @@
+# <dir> <proto> <src>[:port] <dst>[:port] [tcp flags]
+in  tcp  198.51.100.7:51000  10.0.0.5:443  S      # web visit -> allow
+out tcp  10.0.0.5:443  198.51.100.7:51000  SA     # reply     -> established
+in  tcp  198.51.100.7:51000  10.0.0.5:443  A      # follow-up -> established
+in  tcp  203.0.113.9:4444    10.0.0.5:80   S      # bad net   -> drop
+in  tcp  8.8.8.8:50000       10.0.0.5:22   S      # ssh from internet -> default deny
+in  tcp  192.168.1.20:50001  10.0.0.5:22   S      # ssh from LAN -> allow
+in  tcp  8.8.8.8:50002       10.0.0.5:8080 S      # closed port -> default deny
+in  udp  1.1.1.1:5353        10.0.0.5:53          # dns -> allow
+in  icmp 9.9.9.9             10.0.0.5             # ping -> allow
+in  tcp  198.51.100.7:51000  10.0.0.5:443  F      # close -> allowed, removes state
+in  tcp  198.51.100.7:51000  10.0.0.5:443  A      # after close, stray ACK -> deny
