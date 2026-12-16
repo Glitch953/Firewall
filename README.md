@@ -69,3 +69,8 @@ MIT, Copyright (c) 2026 Ahmad Alhalawani. See [LICENSE](LICENSE).
 ## Author
 
 **Ahmad Alhalawani**
+
+## AI Usage
+
+I use Ai only in the for the spcaes and fo rclean the code shape to be orderly
+and i use him to add in the right meaning the # cominet sin the code
